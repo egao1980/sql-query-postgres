@@ -2,13 +2,17 @@
 
 ;;; ---------------------------------------------------------------------------
 ;;; PostgreSQL type / operator / function seeds
-;;; Encode/decode are overridable — no JSON/BSON library hard-dep.
+;;; JSON goes through json-protocol (the app binds a backend); BSON stays overridable.
 ;;; ---------------------------------------------------------------------------
 
 (defun %json-encode (value)
-  (if (stringp value) value (prin1-to-string value)))
+  "A string is JSON text already; anything else goes through json-protocol."
+  (if (stringp value) value (json-protocol:encode value)))
 
-(defun %json-decode (value) value)
+(defun %json-decode (value)
+  "JSON text from the server → Lisp value; a value the driver already
+   decoded passes through."
+  (if (stringp value) (json-protocol:decode value) value))
 
 (defun %bson-encode (value)
   "Wire BSON as byte vector or already-encoded string; override for real codecs."

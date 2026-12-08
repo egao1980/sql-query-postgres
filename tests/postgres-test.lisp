@@ -239,3 +239,14 @@
   (ok (find-sql-extension :copy-table))
   (ok (find-sql-extension :partition-by))
   (ok (typep (make-sql-extension :on-conflict :action :nothing) 'on-conflict-clause)))
+
+(deftest postgres-json-encode-decode-through-json-protocol
+  (let ((d (make-postgres-dialect)))
+    (dolist (type '(:json :jsonb))
+      (ok (string= "{\"a\":1,\"b\":[1,2]}"
+                   (encode-sql-value d type '(("a" . 1) ("b" . #(1 2))))))
+      (ok (string= "[1,2,3]" (encode-sql-value d type '(1 2 3))))
+      (ok (string= "{\"ok\":true}" (encode-sql-value d type "{\"ok\":true}")))
+      (let ((v (sql-type-read d type "{\"a\":[1,2]}")))
+        (ok (hash-table-p v))
+        (ok (equalp #(1 2) (gethash "a" v)))))))

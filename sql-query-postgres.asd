@@ -1,9 +1,9 @@
 (defsystem "sql-query-postgres"
-  :version "0.2.0"
+  :version "0.2.1"
   :description "sql-query dialect backend — PostgreSQL"
   :author "egao1980"
   :license "MIT"
-  :depends-on ("sql-query")
+  :depends-on ("sql-query" (:version "json-protocol" "0.3.0"))
   :serial t
   :pathname "src"
   :components ((:file "package")
@@ -13,7 +13,7 @@
   :in-order-to ((test-op (test-op "sql-query-postgres/tests"))))
 
 (defsystem "sql-query-postgres/tests"
-  :depends-on ("sql-query-postgres" "rove")
+  :depends-on ("sql-query-postgres" "json-backend-jzon" "rove")
   :pathname "tests"
   :serial t
   :components ((:file "package")

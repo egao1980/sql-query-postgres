@@ -31,6 +31,8 @@ Also: `for-share` / `for-update :strength` lock strengths.
 
 Brief: [sql.md](https://github.com/egao1980/cl-stack/blob/main/docs/capabilities/sql.md).
 
+JSON values: a string is sent as JSON text as is; any other value encodes through `json-protocol` (load a backend such as `json-backend-jzon`). `sql-type-read` decodes JSON text the same way.
+
 ## License
 
 MIT — see [LICENSE](LICENSE).
