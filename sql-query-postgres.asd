@@ -1,7 +1,7 @@
 (defsystem "sql-query-postgres"
   :version "0.2.1"
   :description "sql-query dialect backend — PostgreSQL"
-  :author "egao1980"
+  :author "Nikolai Matiushev"
   :license "MIT"
   :depends-on ("sql-query" (:version "json-protocol" "0.3.0"))
   :serial t
