@@ -2,7 +2,7 @@
 
 PostgreSQL **dialect backend** for [`sql-query`](https://github.com/egao1980/sql-query) (cl-stack).
 
-**Version:** `0.2.0` (requires `sql-query` ≥ 0.2.0 for insert/trigger/lock hooks).  
+**Version:** `0.2.2` (requires `sql-query` ≥ 0.4.0).  
 Separate project — same pattern as `sql-protocol` / `sql-backend-*`.
 
 ```lisp
@@ -28,6 +28,8 @@ Registers dialect `:postgres` (`$n` params), plpgsql procedures, jsonb/array/dat
 | core `create-trigger` | emits `EXECUTE FUNCTION` |
 
 Also: `for-share` / `for-update :strength` lock strengths.
+
+A multi-action `alter-table` compiles to one `ALTER TABLE t a1, a2` statement. Procedure bodies are dollar-quoted with a tag (`$$`, else `$sq$`, `$sq1$`, …) that does not occur in the body.
 
 Brief: [sql.md](https://github.com/egao1980/cl-stack/blob/main/docs/capabilities/sql.md).
 

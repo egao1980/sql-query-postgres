@@ -40,6 +40,10 @@
 (defmethod dialect-autoincrement-suffix ((dialect postgres-dialect))
   "")
 
+(defmethod dialect-combines-alter-actions-p ((dialect postgres-dialect))
+  "PostgreSQL takes several ALTER TABLE actions in one statement, comma-separated."
+  t)
+
 (defmethod emit-limit-offset ((dialect postgres-dialect) lim off stream ctx)
   (when lim
     (write-string " LIMIT " stream)
@@ -91,6 +95,16 @@
     (let ((d (column-def-default col)))
       (emit-sql dialect (if (typep d 'sql-node) d (lit d)) stream ctx))))
 
+(defun %dollar-quote-tag (body)
+  "A dollar-quote tag that does not occur in BODY: $$, else $sq$, $sq1$, ..."
+  (loop for n from 0
+        for tag = (case n
+                    (0 "$$")
+                    (1 "$sq$")
+                    (t (format nil "$sq~d$" (1- n))))
+        unless (search tag body)
+          return tag))
+
 (defmethod emit-create-procedure ((dialect postgres-dialect) stmt stream ctx)
   (write-string "CREATE " stream)
   (when (create-procedure-or-replace stmt)
@@ -110,13 +124,19 @@
            (when rest (write-string ", " stream)))
   (write-string ") LANGUAGE " stream)
   (write-string (ident-string (create-procedure-language stmt)) stream)
-  (write-string " AS $$" stream)
-  (write-string "BEGIN " stream)
-  (loop for (form . rest) on (create-procedure-body stmt)
-        do (emit-sql dialect form stream ctx)
-           (write-char #\; stream)
-           (when rest (write-char #\Space stream)))
-  (write-string " END$$" stream))
+  ;; Body text first: the dollar-quote tag must not occur in it.
+  (let* ((body (with-output-to-string (s)
+                 (write-string "BEGIN " s)
+                 (loop for (form . rest) on (create-procedure-body stmt)
+                       do (emit-sql dialect form s ctx)
+                          (write-char #\; s)
+                          (when rest (write-char #\Space s)))
+                 (write-string " END" s)))
+         (tag (%dollar-quote-tag body)))
+    (write-string " AS " stream)
+    (write-string tag stream)
+    (write-string body stream)
+    (write-string tag stream)))
 
 ;;; plpgsql control-flow emit (lispy BODY → IF/:=/LOOP/EXIT)
 
