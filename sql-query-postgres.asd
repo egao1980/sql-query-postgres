@@ -1,5 +1,5 @@
 (defsystem "sql-query-postgres"
-  :version "0.2.2"
+  :version "0.2.3"
   :description "sql-query dialect backend — PostgreSQL"
   :author "Nikolai Matiushev"
   :license "MIT"

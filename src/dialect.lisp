@@ -7,6 +7,20 @@
 
 (defmethod dialect-param-style ((dialect postgres-dialect)) :dollar)
 
+(defmethod emit-string-literal ((dialect postgres-dialect) string stream)
+  "'…' with ' doubled. A string holding a backslash goes out as E'…' with
+the backslash doubled too: an escape string constant reads the same whether
+standard_conforming_strings is on or off, a plain '…' does not."
+  (if (find #\\ string)
+      (progn
+        (write-string "E'" stream)
+        (loop for c across string
+              do (when (or (char= c #\') (char= c #\\))
+                   (write-char c stream))
+                 (write-char c stream))
+        (write-char #\' stream))
+      (call-next-method)))
+
 (defmethod dialect-type-sql ((dialect postgres-dialect) type-spec)
   (cond
     ((null type-spec) "TEXT")
