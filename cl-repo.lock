@@ -65,4 +65,4 @@
 ;;; the project files this lock was resolved from
 (:inputs
  (("sql-query-postgres.asd"
-   "sha256:eca948ac8e10cd87b7340712b2c98f38e8494776632d10ee67007fd27e154047")))
+   "sha256:26830ff772cf6bb07595ba1c07ca8ee0cf1714d52c895bdfd735b43440c6cfd9")))

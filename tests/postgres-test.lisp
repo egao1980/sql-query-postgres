@@ -287,8 +287,8 @@
 (defparameter *pg-quoting-vectors*
   '(("a\"b" "\"a\"\"b\"" "'a\"b'")
     ("a'b" "\"a'b\"" "'a''b'")
-    ("a\\b" "\"a\\b\"" "'a\\b'")
-    ("a\\'b" "\"a\\'b\"" "'a\\''b'")
+    ("a\\b" "\"a\\b\"" "E'a\\\\b'")
+    ("a\\'b" "\"a\\'b\"" "E'a\\\\''b'")
     ("a--b" "\"a--b\"" "'a--b'")
     ("a/*b*/c" "\"a/*b*/c\"" "'a/*b*/c'")
     ("a;DROP TABLE t;--" "\"a;DROP TABLE t;--\"" "'a;DROP TABLE t;--'")
@@ -310,3 +310,50 @@
     (ok (signals (%sql (select (columns (lit nul)))) 'sql-query-error) "NUL in a literal")
     (ok (equal (list nul) (%params (select (where (:= :a (bindparam :v nul))))))
         "a bound parameter may hold NUL")))
+
+;;; String literals against psycopg (tests/vectors/gen-pg-literals.py), and
+;;; read back the way the PostgreSQL lexer does with standard_conforming_strings
+;;; on and off: same text, same end, whatever the setting.
+
+(defun %pg-literal-vectors ()
+  (with-open-file (in (asdf:system-relative-pathname
+                       "sql-query-postgres" "tests/vectors/pg-literals.sexp")
+                      :external-format :utf-8)
+    (let ((*read-eval* nil))
+      (read in))))
+
+(defun %pg-read-literal (sql start standard-conforming-strings)
+  "Read the string constant at START of SQL as PostgreSQL's lexer does.
+Returns the text and the position after the closing quote."
+  (let* ((escape (char-equal (char sql start) #\E))
+         (i (if escape (1+ start) start))
+         (escape (or escape (not standard-conforming-strings))))
+    (assert (char= (char sql i) #\'))
+    (incf i)
+    (let ((out (make-string-output-stream)))
+      (loop
+        (let ((c (char sql i)))
+          (cond ((and (char= c #\') (< (1+ i) (length sql)) (char= (char sql (1+ i)) #\'))
+                 (write-char #\' out) (incf i 2))
+                ((char= c #\') (return (values (get-output-stream-string out) (1+ i))))
+                ((and escape (char= c #\\))
+                 (let ((n (char sql (1+ i))))
+                   (write-char (case n (#\n #\Newline) (#\t #\Tab) (t n)) out)
+                   (incf i 2)))
+                (t (write-char c out) (incf i))))))))
+
+(deftest postgres-string-literal-matches-psycopg
+  (let ((rows (%pg-literal-vectors)))
+    (ok (= 20 (length rows)))
+    (loop for (text expected) in rows
+          do (ok (equal (format nil "SELECT ~a" expected) (%sql (select (columns (lit text)))))
+                 (format nil "~s" text)))))
+
+(deftest postgres-string-literal-reads-same-under-both-settings
+  (loop for (text) in (%pg-literal-vectors)
+        for sql = (%sql (select (columns (lit text)) (where (:= :a 1))))
+        do (dolist (scs '(t nil))
+             (multiple-value-bind (read end) (ignore-errors (%pg-read-literal sql 7 scs))
+               (ok (and (equal text read)
+                        (string= " WHERE (\"a\" = 1)" sql :start2 (or end 0)))
+                   (format nil "~s scs=~a: ~a" text scs sql))))))

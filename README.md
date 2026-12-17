@@ -2,7 +2,7 @@
 
 PostgreSQL **dialect backend** for [`sql-query`](https://github.com/egao1980/sql-query) (cl-stack).
 
-**Version:** `0.2.2` (requires `sql-query` ≥ 0.4.0).  
+**Version:** `0.2.3` (requires `sql-query` ≥ 0.4.0).  
 Separate project — same pattern as `sql-protocol` / `sql-backend-*`.
 
 ```lisp
@@ -28,6 +28,8 @@ Registers dialect `:postgres` (`$n` params), plpgsql procedures, jsonb/array/dat
 | core `create-trigger` | emits `EXECUTE FUNCTION` |
 
 Also: `for-share` / `for-update :strength` lock strengths.
+
+String literals: `'…'` with `'` doubled; text holding a backslash goes out as `E'…'` with `\` and `'` doubled, which reads the same whether the server's `standard_conforming_strings` is on or off (same rule as psycopg / libpq). Values from users should still go as bound parameters.
 
 A multi-action `alter-table` compiles to one `ALTER TABLE t a1, a2` statement. Procedure bodies are dollar-quoted with a tag (`$$`, else `$sq$`, `$sq1$`, …) that does not occur in the body.
 
