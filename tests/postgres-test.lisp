@@ -250,3 +250,63 @@
       (let ((v (sql-type-read d type "{\"a\":[1,2]}")))
         (ok (hash-table-p v))
         (ok (equalp #(1 2) (gethash "a" v)))))))
+
+(deftest postgres-alter-table-actions-one-statement
+  (multiple-value-bind (sql params)
+      (compile-sql (alter-table :t (add-column :a :type :integer) (drop-column :b))
+                   :dialect (make-postgres-dialect))
+    (ok (equal "ALTER TABLE \"t\" ADD COLUMN \"a\" INTEGER, DROP COLUMN \"b\"" sql))
+    (ng (search ";" sql) "one statement")
+    (ok (null params))))
+
+(deftest postgres-delete-returning
+  (let ((sql (%sql (delete-from :t (where (:= :id 1)) (returning :id)))))
+    (ok (%has sql "DELETE FROM \"t\""))
+    (ok (search " RETURNING \"id\"" sql))))
+
+(deftest postgres-procedure-body-dollar-quote
+  (flet ((proc-sql (text)
+           (%sql (create-procedure :p
+                                   (params (in :a :text))
+                                   (body (let ((x :text text)) (setf :a :x)))))))
+    (let ((plain (proc-sql "ab")))
+      (ok (search "AS $$BEGIN" plain) "plain body keeps $$"))
+    (dolist (text '("a$$b" "a$$ b $sq$ c $sq1$"))
+      (let* ((sql (proc-sql text))
+             (as (search " AS $" sql))
+             (tag-end (position #\$ sql :start (+ as 5)))
+             (tag (subseq sql (+ as 4) (1+ tag-end)))
+             (body (subseq sql (1+ tag-end) (- (length sql) (length tag)))))
+        (ok (> (length tag) 2) (format nil "tagged quote for ~s: ~a" text sql))
+        (ok (string= tag (subseq sql (- (length sql) (length tag)))) "closes with the same tag")
+        (ng (search tag body) "the tag does not occur in the body")
+        (ok (search text body) "the literal is intact")))))
+
+;;; Quoting vectors: SQLAlchemy 2.0 PostgreSQL dialect (sql-query tests/fixtures/quoting-vectors.py),
+;;; standard_conforming_strings = on: identifiers double ", literals double '.
+(defparameter *pg-quoting-vectors*
+  '(("a\"b" "\"a\"\"b\"" "'a\"b'")
+    ("a'b" "\"a'b\"" "'a''b'")
+    ("a\\b" "\"a\\b\"" "'a\\b'")
+    ("a\\'b" "\"a\\'b\"" "'a\\''b'")
+    ("a--b" "\"a--b\"" "'a--b'")
+    ("a/*b*/c" "\"a/*b*/c\"" "'a/*b*/c'")
+    ("a;DROP TABLE t;--" "\"a;DROP TABLE t;--\"" "'a;DROP TABLE t;--'")
+    ("a$$b" "\"a$$b\"" "'a$$b'")))
+
+(deftest postgres-hostile-text-cannot-change-statement
+  (loop for (text ident literal) in *pg-quoting-vectors*
+        do (multiple-value-bind (sql params)
+               (compile-sql (select (columns (col text) (lit text))
+                                    (from text)
+                                    (where (:= :a (bindparam :v text))))
+                            :dialect (make-postgres-dialect))
+             (ok (equal (format nil "SELECT ~a, ~a FROM ~a WHERE (\"a\" = $1)" ident literal ident)
+                        sql)
+                 (format nil "~s -> ~a" text sql))
+             (ok (equal (list text) params) "bound value goes as a parameter")))
+  (let ((nul (format nil "a~cb" (code-char 0))))
+    (ok (signals (%sql (select (from nul))) 'sql-query-error) "NUL in an identifier")
+    (ok (signals (%sql (select (columns (lit nul)))) 'sql-query-error) "NUL in a literal")
+    (ok (equal (list nul) (%params (select (where (:= :a (bindparam :v nul))))))
+        "a bound parameter may hold NUL")))
