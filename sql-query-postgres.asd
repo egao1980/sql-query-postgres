@@ -13,7 +13,8 @@
   :in-order-to ((test-op (test-op "sql-query-postgres/tests"))))
 
 (defsystem "sql-query-postgres/tests"
-  :depends-on ("sql-query-postgres" "json-backend-jzon" "rove")
+  :depends-on ("sql-query-postgres" "json-backend-jzon"
+               (:version "rove" "0.15.1") (:version "rove-fixtures" "0.1.2"))
   :pathname "tests"
   :serial t
   :components ((:file "package")
